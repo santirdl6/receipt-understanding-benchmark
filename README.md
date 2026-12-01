@@ -36,34 +36,61 @@ python -m pip install -e '.[dev]'
 pytest
 ```
 
-## Directorio de datos
+## Sesión en el servidor de la UA
 
-En el servidor de la UA, guarda todo lo pesado en `~/datos`:
+Al abrir una sesión SSH, configura las rutas y activa el entorno virtual existente:
 
 ```bash
-export RECEIPT_DATA_ROOT="$HOME/datos/receipt-benchmark"
-mkdir -p "$RECEIPT_DATA_ROOT"/{datasets,models,checkpoints,predictions,reports}
+export RECEIPT_DATA_ROOT="/home/datos/$USER/receipt-benchmark"
+export HF_HOME="$RECEIPT_DATA_ROOT/models/huggingface"
+source "$RECEIPT_DATA_ROOT/.venv/bin/activate"
+cd "$HOME/receipt-understanding-benchmark"
 ```
 
-La variable evita codificar rutas personales en el proyecto.
+### Ejecutar las pruebas de puntuación
 
-## Piloto con Qwen3-VL y CORD v2
-
-En el servidor con una GPU NVIDIA compatible con BF16 y Python 3.10 o posterior:
+Desde el repositorio actualizado, ejecuta:
 
 ```bash
+python -m pytest -q tests/test_scoring.py
+```
+
+Si en el entorno activado falta `pytest`, instala las dependencias de desarrollo
+con `python -m pip install -e '.[dev]'`. Para ejecutar toda la suite, usa
+`python -m pytest -q`.
+
+### Volver a puntuar el piloto Qwen 8B
+
+`score-cord` lee las predicciones y referencias del JSONL guardado e imprime
+las métricas sin ejecutar Qwen:
+
+```bash
+receipt-benchmark score-cord \
+  "$RECEIPT_DATA_ROOT/predictions/qwen-8b-validation-pilot.jsonl"
+```
+
+## Generar un piloto con Qwen3-VL y CORD v2
+
+Después de preparar la sesión en el servidor, estos comandos generan predicciones
+con una GPU NVIDIA compatible con BF16 y Python 3.10 o posterior:
+
+```bash
+mkdir -p "$RECEIPT_DATA_ROOT"/{datasets,models,checkpoints,predictions,reports}
 python -m pip install -e '.[qwen]'
-export HF_HOME="$RECEIPT_DATA_ROOT/models/huggingface"
 hf download naver-clova-ix/cord-v2 --repo-type dataset \
   --include 'data/validation-*.parquet' --include 'data/test-*.parquet' \
   --local-dir "$RECEIPT_DATA_ROOT/datasets/cord-v2"
 
 receipt-benchmark run-qwen-cord "$RECEIPT_DATA_ROOT/datasets/cord-v2" \
-  "$RECEIPT_DATA_ROOT/predictions/qwen-8b-validation-pilot.jsonl" \
+  "$RECEIPT_DATA_ROOT/predictions/qwen-8b-validation-repeat.jsonl" \
   --model 8b --split validation --limit 15
+```
 
+Para puntuar esa ejecución, usa `score-cord` sobre el nuevo JSONL:
+
+```bash
 receipt-benchmark score-cord \
-  "$RECEIPT_DATA_ROOT/predictions/qwen-8b-validation-pilot.jsonl"
+  "$RECEIPT_DATA_ROOT/predictions/qwen-8b-validation-repeat.jsonl"
 ```
 
 Repite el piloto con `--model 4b` y otro nombre de salida. Para la evaluación final

@@ -23,6 +23,10 @@ Return only one JSON object with this structure:
 {"items":[{"ITEM_DESCRIPTION":null,"ITEM_QUANTITY":null,"ITEM_UNIT_PRICE":null,
 "ITEM_LINE_TOTAL":null}],"TOTAL_AMOUNT":null}
 Use strings copied from the receipt for visible values and null for missing values.
+Set ITEM_UNIT_PRICE to JSON null unless a price is explicitly marked as per-unit
+or shown in a separate unit-price column. Apply this rule even when the quantity is 1.
+If there is only one unmarked amount for an item, use it for ITEM_LINE_TOTAL only.
+Do not copy the line total into ITEM_UNIT_PRICE or divide it by the quantity.
 Keep the order of the main product lines, omitting modifiers and voided lines.
 Do not calculate missing amounts. Use an empty items list if no items are visible."""
 
